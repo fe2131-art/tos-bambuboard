@@ -1,0 +1,133 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # BambuBoard 3.3.5 is a live dashboard
+    # and OBS overlay for one Bambu Lab 3D
+    # printer: camera, temperatures, AMS
+    # trays, fans, print progress and a
+    # G-code toolpath preview in one page
+    # you can add to OBS as a Browser
+    # Source. Open http://<NAS>:19065 after
+    # install and enter the printer's IP
+    # address, serial number and LAN access
+    # code in Setup. It only reads from the
+    # printer; it cannot start, pause or
+    # stop a print. Packaged unmodified
+    # from the upstream author's image
+    # t0nyz/bambuboard:3.3.5 (version-pinned
+    # for amd64 and arm64, verified from
+    # the Docker Hub API), not latest.
+    # Licence: MIT (upstream LICENSE
+    # bundled verbatim as
+    # upstream-LICENSE.txt). BambuBoard is
+    # a project of its upstream author and
+    # the name is not used to endorse this
+    # package; it is not affiliated with
+    # Bambu Lab. First download is about
+    # 450 MB because the image bundles
+    # Chromium and FFmpeg for the optional
+    # server-side YouTube stream capture.
+    image: t0nyz/bambuboard:3.3.5
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # All state (printer settings including
+    # the LAN access code, layouts, scenes,
+    # the optional Bambu Cloud token and
+    # caches) lives under /usr/src/app/data
+    # in the app data folder on the NAS; no
+    # external database is needed. The
+    # config and token files are written
+    # owner-only, but the access code and
+    # token are stored in clear text inside
+    # them, so protect backups of the app
+    # data folder.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/usr/src/app/data
+    # Web UI on port 19065 (8080 inside the
+    # container, the only published port).
+    # WARNING: BambuBoard has NO app login
+    # and the page is plain HTTP, so anyone
+    # who can reach port 19065 can watch
+    # the printer camera and telemetry, see
+    # the printer's IP address and serial
+    # number (the LAN access code itself is
+    # never shown back), change settings
+    # and layouts, sign Bambu Cloud in or
+    # out, and start or stop a YouTube
+    # stream. Keep port 19065 on a trusted
+    # LAN only, never expose it directly to
+    # the internet or through port
+    # forwarding, and reach it from outside
+    # only through a VPN or an
+    # authenticating HTTPS reverse proxy.
+    ports:
+      - "19065:8080"
+    # No secret is written in this file and
+    # none is needed; the printer LAN
+    # access code is entered in Setup and
+    # stored only in the data folder. The
+    # container port is pinned to 8080 here
+    # so a changed setting cannot break the
+    # port mapping above.
+    # Third-party communication: in LAN
+    # operation the server only connects to
+    # your own printer (telemetry, camera
+    # and G-code file access on your LAN).
+    # Bambu Cloud sign-in is off by default
+    # and stays off until you sign in in
+    # Setup; only then does it talk to
+    # api.bambulab.com and bambulab.com
+    # with your account token for
+    # MakerWorld profile and model-image
+    # widgets. YouTube streaming is off
+    # until you paste your own stream key
+    # on the Live page and start it; only
+    # then is the overlay sent to YouTube
+    # over encrypted RTMPS, and the key is
+    # kept in memory only. No telemetry or
+    # update check is sent.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - BAMBUBOARD_HTTP_PORT=8080
+      - no_proxy=127.0.0.1,localhost
+    # Runs as the unprivileged user
+    # 1000:1000 from the first process, the
+    # node user the upstream image declares
+    # (USER node); there is no root phase.
+    # Its writes are the data folder above
+    # and temporary files under /tmp. No
+    # privileged mode, host networking or
+    # devices are used. The optional
+    # server-side stream capture runs the
+    # bundled Chromium and FFmpeg and needs
+    # spare CPU and memory while it runs.
+    user: "1000:1000"
+    # Real probe: the image's own
+    # healthcheck, which requests the app's
+    # /version endpoint on 127.0.0.1 inside
+    # the container and checks the reported
+    # version, needing no credential.
+    healthcheck:
+      test: ["CMD", "node", "scripts/docker-healthcheck.js"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    # Third-party API disclosure: LAN
+    # operation only connects to your own
+    # printer. Bambu Cloud sign-in is off
+    # by default; if you sign in, your
+    # account token is used with
+    # api.bambulab.com for MakerWorld
+    # profile and model-image widgets.
+    # YouTube streaming sends the overlay
+    # to YouTube only while you run it with
+    # your own stream key. There is no app
+    # login: never expose port 19065
+    # directly to the internet.
+
+x-app-meta:
+  web:
+    port: 19065
+    protocol: http
